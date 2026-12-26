@@ -1,6 +1,6 @@
 {
- "versionCode": 60,
- "versionName": "1.60",
+ "versionCode": 61,
+ "versionName": "1.61",
  "apk": "https://hassanhussein88.github.io/wardiya-app/wardiya.apk",
- "notes": "دخول كود الفريق بقى خطوة خطوة بدل transaction + رسالة الخطأ الحقيقية لو فشل"
+ "notes": "الدخول بكود الفريق بيكمّل على طول بعد التسجيل، ولو أي قراءة اترفضت الشاشة بتقول أي قراءة"
 }
