@@ -1,12 +1,12 @@
-// إعدادات مشروع Firebase (Project settings ← Your apps ← Web app).
+// إعدادات مشروع wardiya-hs (Firebase console ← Project settings ← Your apps ← wardiya-web).
 export const firebaseConfig = {
-    apiKey: 'PASTE_API_KEY',
-    authDomain: 'PASTE.firebaseapp.com',
-    projectId: 'PASTE_PROJECT_ID',
-    storageBucket: 'PASTE.appspot.com',
-    messagingSenderId: 'PASTE_SENDER_ID',
-    appId: 'PASTE_APP_ID',
+    apiKey: 'AIzaSyCb_59-u2s9W7mh_mF9NHiV6QXO-etw5D4',
+    authDomain: 'wardiya-hs.firebaseapp.com',
+    projectId: 'wardiya-hs',
+    storageBucket: 'wardiya-hs.firebasestorage.app',
+    messagingSenderId: '147634916240',
+    appId: '1:147634916240:web:c125595bced3d65a0d8115',
 };
 
-// uid حساب حسن. أي حد تاني بيفتح الصفحة بيقرا بس.
-export const OWNER_UID = 'PASTE_OWNER_UID';
+// البريد اللي بيكتب: أي حد تاني بيفتح الصفحة بيقرا بس. القواعد في Firestore بتفرض نفس الحاجة.
+export const OWNER_EMAIL = 'hh2747923@gmail.com';
