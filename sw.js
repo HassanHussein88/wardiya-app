@@ -1,5 +1,5 @@
 /* كاش الصفحة: تفتح من غير نت وتوريك آخر حاجة محفوظة. */
-const CACHE = 'wardiya-v1';
+const CACHE = 'wardiya-v2';
 const SHELL = ['./', './index.html', './app.js', './style.css', './firebase-config.js', './manifest.webmanifest', './icon-192.png', './icon-180.png'];
 
 self.addEventListener('install', event => {
