@@ -26,9 +26,11 @@ const appEl = document.getElementById('app');
 
 const TABS = [
     { key: 'today', label: 'اليوم' },
-    { key: 'request', label: 'الطلب' },
+    { key: 'keshf', label: 'الكشف' },
+    { key: 'dist', label: 'توزيعة الكرينات' },
     { key: 'rests', label: 'راحات الكرينات' },
     { key: 'cranes', label: 'الكرينات' },
+    { key: 'log', label: 'السجل' },
     { key: 'team', label: 'الفريق' },
 ];
 
@@ -365,6 +367,10 @@ function render() {
     const current = route();
     let body = '';
     if (current === 'today') body = viewToday();
+    else if (current === 'keshf') body = viewKeshf();
+    else if (current === 'dist') body = viewDist();
+    else if (current === 'log') body = viewLog();
+    else if (current === 'publish') body = viewPublish();
     else if (current === 'request') body = viewRequest();
     else if (current === 'rests') body = viewRests();
     else if (current === 'cranes') body = viewCranes();
@@ -516,6 +522,178 @@ function viewSettings() {
     </section>`;
 }
 
+/* ---------------- الكشف + توزيعة الكرينات + السجل + النشر ---------------- */
+
+function viewKeshf() {
+    const day = dayData();
+    const admin = isAdmin();
+    const rows = sheetOrdered()
+        .map((member, index) => {
+            const mark = day && day.men ? day.men[member.id] : undefined;
+            return `<div class="krow${member.id === state.who ? ' me' : ''}" data-id="${member.id}">
+                ${admin ? '<span class="grip" data-grip="1" aria-label="اسحب">≡</span>' : ''}
+                <span class="no">${index + 1}</span>
+                <span class="name">${member.name}</span>
+                <span class="state ${mark || ''}">${mark ? STATE_NAME[mark] : 'مش محدد'}</span>
+            </div>`;
+        })
+        .join('');
+    return `<section class="section">
+        ${identityBar()}
+        ${dayBar()}
+        <h2>الكشف</h2>
+        <p class="hint">${admin ? 'اسحب من ≡ عشان تغيّر الترتيب. الترتيب بيتحفظ لوحده.' : 'الترتيب زي ما حسن ظبّطه.'}</p>
+        <div class="card krows" id="krows">${state.team.length ? rows : '<p class="empty">مفيش أسماء لسه.</p>'}</div>
+        ${admin ? `<p class="hint"><button class="primary" id="publish">نشر التوزيع</button></p>` : ''}
+    </section>`;
+}
+
+function viewDist() {
+    const day = dayData();
+    const rows = state.cranes
+        .map(crane => {
+            const holders = sheetOrdered().filter(member => cranesOf(day, member.id).includes(crane.id));
+            return `<div class="row"><span class="name">كرين ${crane.name}</span><span class="crane">${
+                holders.length ? holders.map(item => item.name).join(' · ') : 'فاضي'
+            }</span></div>`;
+        })
+        .join('');
+    return `<section class="section">
+        ${identityBar()}
+        ${dayBar()}
+        <h2>توزيعة الكرينات</h2>
+        <p class="hint">مين ماسك أنهي كرين النهاردة.</p>
+        <div class="card rows">${state.cranes.length ? rows : '<p class="empty">مفيش كرينات لسه.</p>'}</div>
+    </section>`;
+}
+
+function viewLog() {
+    const rows = state.log
+        .map(item => {
+            const when = item.at && item.at.seconds ? new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }).format(new Date(item.at.seconds * 1000)) : '';
+            return `<div class="row"><span class="name">${item.text || ''}</span><span class="crane">${when}</span></div>`;
+        })
+        .join('');
+    return `<section class="section">
+        ${identityBar()}
+        <h2>السجل</h2>
+        <p class="hint">آخر التغييرات.</p>
+        <div class="card rows">${state.log.length ? rows : '<p class="empty">مفيش تغييرات لسه.</p>'}</div>
+    </section>`;
+}
+
+function publishText() {
+    const day = dayData();
+    const title = day && day.title ? day.title : '';
+    const lines = sheetOrdered().map(member => {
+        const mark = day && day.men ? day.men[member.id] : undefined;
+        const cranes = cranesOf(day, member.id);
+        return `${member.name}: ${mark ? STATE_NAME[mark] : 'مش محدد'}${cranes.length ? ` · كرين ${cranes.map(craneName).join(' · ')}` : ''}`;
+    });
+    return [`توزيع ${prettyDate(state.date)}`, title, ...lines].filter(Boolean).join('\n');
+}
+
+function viewPublish() {
+    const text = publishText();
+    return `<section class="section">
+        ${identityBar()}
+        <h2>النشر</h2>
+        <p class="hint">النص ده هو اللي هيتبعت للفريق.</p>
+        <div class="card"><textarea id="pubtext" rows="12" readonly>${text}</textarea></div>
+        <p class="hint"><button class="primary" id="share">ابعتها واتساب</button> <button class="ghost" id="copy">انسخ</button></p>
+    </section>`;
+}
+
+async function publishNow() {
+    const text = publishText();
+    if (navigator.share) {
+        try {
+            await navigator.share({ text });
+            return;
+        } catch (error) {
+            /* المستخدم قفل المشاركة: نكمّل بالنسخ. */
+        }
+    }
+    try {
+        await navigator.clipboard.writeText(text);
+        state.ackSent = 'النص اتنسخ. الصقه في واتساب.';
+    } catch (error) {
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+    }
+    render();
+}
+
+async function saveOrder(ids) {
+    if (!isAdmin()) return;
+    for (let index = 0; index < ids.length; index += 1) {
+        await setDoc(doc(db, 'team', ids[index]), { sheet: index + 1 }, { merge: true });
+    }
+    await log('ترتيب الكشف اتغيّر');
+}
+
+function setupDrag() {
+    const box = document.getElementById('krows');
+    if (!box || !isAdmin()) return;
+    const H = 56;
+    let drag = null;
+
+    box.querySelectorAll('.krow').forEach(row => {
+        const grip = row.querySelector('[data-grip]');
+        if (!grip) return;
+        grip.addEventListener('pointerdown', event => {
+            if (drag) return;
+            event.preventDefault();
+            const rows = [...box.querySelectorAll('.krow')];
+            drag = { row, rows, from: rows.indexOf(row), to: rows.indexOf(row), startY: event.clientY };
+            row.classList.add('dragging');
+            if (grip.setPointerCapture) {
+                try { grip.setPointerCapture(event.pointerId); } catch (error) { /* مش مشكلة */ }
+            }
+        });
+    });
+
+    if (window.__wardiyaDrag) {
+        window.removeEventListener('pointermove', window.__wardiyaDrag.move);
+        window.removeEventListener('pointerup', window.__wardiyaDrag.up);
+        window.removeEventListener('pointercancel', window.__wardiyaDrag.up);
+    }
+
+    const move = event => {
+        if (!drag) return;
+        const dy = event.clientY - drag.startY;
+        const to = Math.max(0, Math.min(drag.rows.length - 1, drag.from + Math.round(dy / H)));
+        if (to !== drag.to) {
+            drag.to = to;
+            drag.rows.forEach((row, index) => {
+                if (row === drag.row) return;
+                let shift = 0;
+                if (drag.from < to && index > drag.from && index <= to) shift = -H;
+                else if (drag.from > to && index >= to && index < drag.from) shift = H;
+                row.style.transform = shift ? `translateY(${shift}px)` : '';
+            });
+        }
+        drag.row.style.transform = `translateY(${dy}px)`;
+    };
+
+    const up = async () => {
+        if (!drag) return;
+        const { row, rows, from, to } = drag;
+        drag = null;
+        row.classList.remove('dragging');
+        row.style.transform = '';
+        rows.forEach(item => { item.style.transform = ''; });
+        if (from === to) return;
+        const order = rows.map(item => item.dataset.id);
+        order.splice(to, 0, order.splice(from, 1)[0]);
+        await saveOrder(order);
+    };
+
+    window.__wardiyaDrag = { move, up };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+}
+
 /* ---------------- الأحداث ---------------- */
 
 function wire() {
@@ -545,6 +723,18 @@ function wire() {
     });
     on('signout', 'click', () => signOut(auth));
     on('switchwho', 'click', () => setWho(''));
+    on('publish', 'click', () => { window.location.hash = '#/publish'; });
+    on('share', 'click', () => publishNow());
+    on('copy', 'click', async () => {
+        try {
+            await navigator.clipboard.writeText(publishText());
+            state.ackSent = 'النص اتنسخ.';
+        } catch (error) {
+            state.ackSent = 'النسخ مامشيش. علّم على النص وانسخه بإيدك.';
+        }
+        render();
+    });
+    setupDrag();
     appEl.querySelectorAll('[data-who]').forEach(button => {
         button.addEventListener('click', () => setWho(button.dataset.who));
     });

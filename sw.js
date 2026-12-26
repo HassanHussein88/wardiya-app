@@ -1,5 +1,5 @@
 /* كاش الصفحة: تفتح من غير نت وتوريك آخر حاجة محفوظة. */
-const CACHE = 'wardiya-v2';
+const CACHE = 'wardiya-v3';
 const SHELL = ['./', './index.html', './app.js', './style.css', './firebase-config.js', './manifest.webmanifest', './icon-192.png', './icon-180.png'];
 
 self.addEventListener('install', event => {
@@ -32,13 +32,12 @@ self.addEventListener('fetch', event => {
     }
 
     event.respondWith(
-        caches.match(request).then(hit => {
-            if (hit) return hit;
-            return fetch(request).then(response => {
+        fetch(request)
+            .then(response => {
                 const copy = response.clone();
                 caches.open(CACHE).then(cache => cache.put(request, copy));
                 return response;
-            });
-        }),
+            })
+            .catch(() => caches.match(request)),
     );
 });
