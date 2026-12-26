@@ -1,6 +1,6 @@
 {
- "versionCode": 59,
- "versionName": "1.59",
+ "versionCode": 60,
+ "versionName": "1.60",
  "apk": "https://hassanhussein88.github.io/wardiya-app/wardiya.apk",
- "notes": "البوابة بتمسك أي جهاز مش متسجّل: شاشة الكود بدل شاشة خطأ، وأي رفض قراءة بيرجّع للكود"
+ "notes": "دخول كود الفريق بقى خطوة خطوة بدل transaction + رسالة الخطأ الحقيقية لو فشل"
 }
