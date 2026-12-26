@@ -1,6 +1,6 @@
 {
- "versionCode": 38,
- "versionName": "1.38",
+ "versionCode": 39,
+ "versionName": "1.39",
  "apk": "https://hassanhussein88.github.io/wardiya-app/wardiya.apk",
- "notes": "خلفية سادة، ومن غير أرقام كرين في الكشف"
+ "notes": "شيل الكرين من الكشف + زيادة ونقصان للمسك + ترتيب الراحات بالسحب"
 }
