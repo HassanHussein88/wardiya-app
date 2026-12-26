@@ -1,6 +1,6 @@
 {
- "versionCode": 52,
- "versionName": "1.52",
+ "versionCode": 53,
+ "versionName": "1.53",
  "apk": "https://hassanhussein88.github.io/wardiya-app/wardiya.apk",
- "notes": "نداء الفريق بيتبعت كـring + تجهيز جرس المنبّه في التطبيق"
+ "notes": "ترتيب الراحات بقى لوحده (مش بيتغيّر لما تعدّل الكشف) + سحب الراحات بقى مايتعلّقش"
 }
