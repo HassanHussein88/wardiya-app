@@ -1,6 +1,6 @@
 {
- "versionCode": 53,
- "versionName": "1.53",
+ "versionCode": 54,
+ "versionName": "1.54",
  "apk": "https://hassanhussein88.github.io/wardiya-app/wardiya.apk",
- "notes": "ترتيب الراحات بقى لوحده (مش بيتغيّر لما تعدّل الكشف) + سحب الراحات بقى مايتعلّقش"
+ "notes": "ترتيب الراحات بقى لوحده (restOrder) + سحب الراحات بقى مايتعلّقش + الترتيب المحفوظ بيفضل بعد قطع النت"
 }
