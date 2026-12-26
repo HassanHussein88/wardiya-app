@@ -16,7 +16,7 @@ import {
     addDoc,
     serverTimestamp,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { firebaseConfig, OWNER_UID } from './firebase-config.js';
+import { firebaseConfig, OWNER_EMAIL } from './firebase-config.js';
 
 const appEl = document.getElementById('app');
 
@@ -32,7 +32,7 @@ const STATE_NAME = { in: 'داخل', standby: 'تأمين', rest: 'راحة' };
 
 const state = {
     ready: false,
-    configured: !firebaseConfig.projectId.startsWith('PASTE'),
+    configured: Boolean(firebaseConfig.projectId) && !firebaseConfig.projectId.startsWith('PASTE'),
     user: null,
     team: [],
     cranes: [],
@@ -63,7 +63,7 @@ function prettyDate(key) {
 }
 
 function isAdmin() {
-    return Boolean(state.user && OWNER_UID !== 'PASTE_OWNER_UID' && state.user.uid === OWNER_UID);
+    return Boolean(state.user && state.user.email === OWNER_EMAIL);
 }
 
 function dayData() {
