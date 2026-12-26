@@ -3,6 +3,8 @@ import {
     getAuth,
     GoogleAuthProvider,
     signInWithPopup,
+    signInWithRedirect,
+    getRedirectResult,
     signOut,
     onAuthStateChanged,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
@@ -397,9 +399,14 @@ function wire() {
     on('next', 'click', () => { state.date = shiftDate(state.date, 1); render(); });
     on('today', 'click', () => { state.date = todayKey(); render(); });
     on('signin', 'click', async () => {
+        const provider = new GoogleAuthProvider();
         try {
-            await signInWithPopup(auth, new GoogleAuthProvider());
+            await signInWithPopup(auth, provider);
         } catch (error) {
+            if (error && /popup-blocked|popup-closed-by-user|cancelled-popup-request/.test(error.code || '')) {
+                await signInWithRedirect(auth, provider);
+                return;
+            }
             state.error = error.message;
             render();
         }
@@ -442,6 +449,7 @@ if (state.configured) {
     const firebase = initializeApp(firebaseConfig);
     db = getFirestore(firebase);
     auth = getAuth(firebase);
+    getRedirectResult(auth).catch(() => {});
     onAuthStateChanged(auth, user => {
         state.user = user;
         render();
