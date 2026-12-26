@@ -1,6 +1,6 @@
 {
- "versionCode": 45,
- "versionName": "1.45",
+ "versionCode": 46,
+ "versionName": "1.46",
  "apk": "https://hassanhussein88.github.io/wardiya-app/wardiya.apk",
- "notes": "الكشف بيعرض التسعة كلهم تحت وفوق الحد"
+ "notes": "قائمة المسؤولين من Firestore، ومن غير إيميلات في الكود"
 }
