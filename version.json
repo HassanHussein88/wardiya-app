@@ -1,6 +1,6 @@
 {
- "versionCode": 43,
- "versionName": "1.43",
+ "versionCode": 44,
+ "versionName": "1.44",
  "apk": "https://hassanhussein88.github.io/wardiya-app/wardiya.apk",
- "notes": "كل الشاشات بتعرض التسعة كاملين + قراءة بس لغير المسؤول"
+ "notes": "المنبّه بيرجع بعد إعادة التشغيل + سطر المنبّه بيقول الحقيقة كلها"
 }
