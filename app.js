@@ -4,6 +4,7 @@ import {
     GoogleAuthProvider,
     signInWithPopup,
     signInWithRedirect,
+    signInWithCredential,
     getRedirectResult,
     signOut,
     onAuthStateChanged,
@@ -225,10 +226,11 @@ function nav() {
 
 function header() {
     const admin = isAdmin();
+    const inApp = typeof window.WardiyaApp !== 'undefined';
     const account = admin
         ? `<button class="ghost" id="signout">خروج (${state.user.email || ''})</button>`
         : state.configured
-          ? '<button class="ghost" id="signin">دخول حسن</button>'
+          ? `<button class="ghost" id="signin">${inApp ? 'دخول حسن من المتصفح' : 'دخول حسن'}</button>`
           : '';
     return `<header>
         <h1>${state.settings.appName}</h1>
@@ -257,7 +259,12 @@ function render() {
     else if (current === 'settings') body = viewSettings();
     else body = viewToday();
 
-    appEl.innerHTML = `${header()}${body}${nav()}<p class="foot">لينك الفريق للقراءة · التعديل من عند حسن</p>`;
+    const wantsApp = new URLSearchParams(window.location.search).get('app') === '1';
+    const handoff =
+        wantsApp && isAdmin()
+            ? `<p class="hint"><button class="primary" id="toapp">افتح التطبيق وكمّل فيه</button></p>`
+            : '';
+    appEl.innerHTML = `${header()}${handoff}${body}${nav()}<p class="foot">لينك الفريق للقراءة · التعديل من عند حسن</p>`;
     wire();
 }
 
@@ -399,6 +406,10 @@ function wire() {
     on('next', 'click', () => { state.date = shiftDate(state.date, 1); render(); });
     on('today', 'click', () => { state.date = todayKey(); render(); });
     on('signin', 'click', async () => {
+        if (typeof window.WardiyaApp !== 'undefined') {
+            window.WardiyaApp.openSignIn();
+            return;
+        }
         const provider = new GoogleAuthProvider();
         try {
             await signInWithPopup(auth, provider);
@@ -412,6 +423,11 @@ function wire() {
         }
     });
     on('signout', 'click', () => signOut(auth));
+    on('toapp', 'click', async () => {
+        if (!state.user) return;
+        const token = await state.user.getIdToken();
+        window.location.href = `wardiya://auth#idToken=${token}`;
+    });
     on('title', 'change', event => setTitle(event.target.value.trim()));
     on('seed', 'click', () => seedTeam());
     on('appName', 'change', event => saveSettings({ appName: event.target.value.trim() || 'توزيع الورديات' }));
@@ -449,6 +465,16 @@ if (state.configured) {
     const firebase = initializeApp(firebaseConfig);
     db = getFirestore(firebase);
     auth = getAuth(firebase);
+    // جسر التطبيق: الأندرويد بيسلّم التوكن بعد ما الدخول يخلص في المتصفح.
+    window.wardiyaSignIn = async token => {
+        try {
+            await signInWithCredential(auth, GoogleAuthProvider.credential(token));
+            state.error = '';
+        } catch (error) {
+            state.error = error.message;
+        }
+        render();
+    };
     getRedirectResult(auth).catch(() => {});
     onAuthStateChanged(auth, user => {
         state.user = user;
