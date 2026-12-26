@@ -98,9 +98,22 @@ async function setState(memberId, value) {
     await log(`${memberName(memberId)}: ${STATE_NAME[value]}`);
 }
 
-async function setCrane(memberId, craneId) {
-    await saveDay({ cranes: { [memberId]: craneId || '' } });
-    await log(`${memberName(memberId)}: كرين ${craneId ? craneName(craneId) : 'من غير كرين'}`);
+/** كرينات الفرد في اليوم: الواحد ممكن يمسك أكتر من كرين. */
+function cranesOf(day, memberId) {
+    const raw = day && day.cranes ? day.cranes[memberId] : undefined;
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw.filter(Boolean);
+    return typeof raw === 'string' && raw ? [raw] : [];
+}
+
+async function toggleCrane(memberId, craneId) {
+    if (!isAdmin() || !craneId) return;
+    const current = cranesOf(dayData(), memberId);
+    const next = current.includes(craneId) ? current.filter(item => item !== craneId) : [...current, craneId];
+    await saveDay({ cranes: { [memberId]: next } });
+    await log(
+        `${memberName(memberId)}: ${next.length ? `كرين ${next.map(craneName).join(' · ')}` : 'من غير كرين'}`,
+    );
 }
 
 async function setRequest(field, value) {
@@ -282,19 +295,30 @@ function viewToday() {
     const admin = isAdmin();
     const rows = sheetOrdered().map((member, index) => {
         const mark = day && day.men ? day.men[member.id] : undefined;
-        const crane = day && day.cranes ? day.cranes[member.id] : '';
+        const cranes = cranesOf(day, member.id);
         const controls = admin
             ? `<div class="marks" role="group" aria-label="حالة ${member.name}">
                  ${['in', 'standby', 'rest'].map(key => `<button class="${key}" data-mark="${member.id}" data-value="${key}" aria-pressed="${mark === key}">${STATE_NAME[key]}</button>`).join('')}
                </div>`
             : `<span class="state ${mark || ''}">${mark ? STATE_NAME[mark] : 'مش محدد'}</span>`;
-        const craneCell = crane ? `<span class="crane">كرين ${craneName(crane)}</span>` : '';
+        const craneCell = cranes.length
+            ? `<span class="crane">كرين ${cranes.map(craneName).join(' · ')}</span>`
+            : '';
+        const craneChips = admin
+            ? cranes
+                  .map(
+                      craneId =>
+                          `<button class="ghost" data-uncrane="${member.id}" data-crane-id="${craneId}" aria-label="شيل كرين ${craneName(craneId)}">${craneName(craneId)} ×</button>`,
+                  )
+                  .join('')
+            : '';
         const cranePicker = admin
-            ? `<select data-crane="${member.id}"><option value="">بدون كرين</option>${state.cranes
-                  .map(item => `<option value="${item.id}" ${crane === item.id ? 'selected' : ''}>${item.name}</option>`)
+            ? `<select data-addcrane="${member.id}"><option value="">+ كرين</option>${state.cranes
+                  .filter(item => !cranes.includes(item.id))
+                  .map(item => `<option value="${item.id}">${item.name}</option>`)
                   .join('')}</select>`
             : '';
-        return `<div class="row"><span class="no">${index + 1}</span><span class="name">${member.name}</span>${craneCell}${controls}${cranePicker}</div>`;
+        return `<div class="row"><span class="no">${index + 1}</span><span class="name">${member.name}</span>${craneCell}${craneChips}${controls}${cranePicker}</div>`;
     }).join('');
 
     const title = day && day.title ? day.title : '';
@@ -352,9 +376,10 @@ function viewRests() {
 
 function viewCranes() {
     const day = dayData();
-    const assigned = (day && day.cranes) || {};
     const rows = state.cranes.map(crane => {
-        const men = Object.entries(assigned).filter(([, craneId]) => craneId === crane.id).map(([id]) => memberName(id));
+        const men = state.team
+            .filter(member => cranesOf(day, member.id).includes(crane.id))
+            .map(member => member.name);
         return `<div class="row"><span class="name">كرين ${crane.name}</span><span class="crane">${men.length ? men.join('، ') : 'فاضي'}</span></div>`;
     }).join('');
     return `<section class="section">
@@ -436,8 +461,13 @@ function wire() {
     appEl.querySelectorAll('[data-mark]').forEach(button => {
         button.addEventListener('click', () => setState(button.dataset.mark, button.dataset.value));
     });
-    appEl.querySelectorAll('[data-crane]').forEach(select => {
-        select.addEventListener('change', () => setCrane(select.dataset.crane, select.value));
+    appEl.querySelectorAll('[data-addcrane]').forEach(select => {
+        select.addEventListener('change', () => {
+            if (select.value) toggleCrane(select.dataset.addcrane, select.value);
+        });
+    });
+    appEl.querySelectorAll('[data-uncrane]').forEach(button => {
+        button.addEventListener('click', () => toggleCrane(button.dataset.uncrane, button.dataset.craneId));
     });
     appEl.querySelectorAll('[data-req]').forEach(button => {
         button.addEventListener('click', () => {
