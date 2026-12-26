@@ -9,7 +9,9 @@ import {
     onAuthStateChanged,
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
-    getFirestore,
+    initializeFirestore,
+    persistentLocalCache,
+    persistentMultipleTabManager,
     doc,
     collection,
     onSnapshot,
@@ -43,7 +45,21 @@ const state = {
     log: [],
     date: todayKey(),
     error: '',
+    who: '',
+    admins: [OWNER_EMAIL],
+    lastSync: 0,
+    ackSent: '',
+    ackBusy: false,
+    online: typeof navigator !== 'undefined' ? navigator.onLine : true,
 };
+
+const SENDER_URL = 'https://script.google.com/macros/s/AKfycbx2WKnIXeP432q4ydaeszghY4A_I6DwRNSw8WzDhPRAbkeLLmchvH5V2eMDrueNegegIQ/exec';
+
+try {
+    state.who = localStorage.getItem('wardiya-who') || '';
+} catch (error) {
+    state.who = '';
+}
 
 let db = null;
 let auth = null;
@@ -65,7 +81,9 @@ function prettyDate(key) {
 }
 
 function isAdmin() {
-    return Boolean(state.user && state.user.email === OWNER_EMAIL);
+    const email = String((state.user && state.user.email) || '').toLowerCase();
+    if (!email) return false;
+    return state.admins.map(item => String(item).toLowerCase()).includes(email);
 }
 
 function dayData() {
@@ -187,17 +205,22 @@ function subscribe() {
     onSnapshot(doc(db, 'settings', 'main'), snap => {
         const data = snap.data() || {};
         state.settings = { appName: data.appName || 'توزيع الورديات', dayTitle: data.dayTitle || '' };
+        const admins = Array.isArray(data.admins) ? data.admins.filter(Boolean) : [];
+        state.admins = admins.length ? admins : [OWNER_EMAIL];
         state.ready = true;
+        state.lastSync = Date.now();
         render();
     }, error => fail(error));
 
     onSnapshot(collection(db, 'team'), snap => {
         state.team = snap.docs.map(item => ({ id: item.id, ...item.data() }));
+        state.lastSync = Date.now();
         render();
     }, error => fail(error));
 
     onSnapshot(collection(db, 'cranes'), snap => {
         state.cranes = snap.docs.map(item => ({ id: item.id, ...item.data() }));
+        state.lastSync = Date.now();
         render();
     }, error => fail(error));
 
@@ -205,6 +228,7 @@ function subscribe() {
         const days = {};
         snap.docs.forEach(item => { days[item.id] = item.data(); });
         state.days = days;
+        state.lastSync = Date.now();
         render();
     }, error => fail(error));
 
@@ -220,6 +244,76 @@ function subscribe() {
 function fail() {
     state.error = 'مش قادر يقرأ البيانات دلوقتي. جرّب تحدّث الصفحة.';
     render();
+}
+
+/* ---------------- مين إنت + الإقرار ---------------- */
+
+function setWho(id) {
+    state.who = id || '';
+    try {
+        if (state.who) localStorage.setItem('wardiya-who', state.who);
+        else localStorage.removeItem('wardiya-who');
+    } catch (error) {
+        /* التخزين المحلي ممكن يكون مقفول: الاسم بيفضل للجلسة دي بس. */
+    }
+    state.ackSent = '';
+    render();
+}
+
+async function ackMe(kind) {
+    if (!state.who || state.ackBusy) return;
+    const name = state.who === 'admin' ? 'حسن' : memberName(state.who);
+    state.ackBusy = true;
+    state.ackSent = '';
+    render();
+    try {
+        await fetch(SENDER_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ ack: { name, kind, date: state.date } }),
+        });
+        state.ackSent = kind === 'alarm' ? 'اتبعت لحسن: أنا صحيت' : 'اتبعت لحسن: تمام';
+    } catch (error) {
+        state.ackSent = 'الإرسال مامشيش. جرّب تاني.';
+    }
+    state.ackBusy = false;
+    render();
+}
+
+function identityBar() {
+    const isMan = Boolean(state.who) && state.who !== 'admin';
+    const name = isMan ? memberName(state.who) : 'المسؤول';
+    return `<div class="who">
+        <span>إنت: <b>${name}</b></span>
+        <button class="ghost" id="switchwho">تغيير</button>
+    </div>
+    ${isMan ? `<div class="acks">
+        <button class="ack" data-ack="post" ${state.ackBusy ? 'disabled' : ''}>تمام</button>
+        <button class="ack" data-ack="alarm" ${state.ackBusy ? 'disabled' : ''}>أنا صحيت</button>
+    </div>` : ''}
+    ${state.ackSent ? `<p class="hint">${state.ackSent}</p>` : ''}`;
+}
+
+function viewWho() {
+    const picks = sheetOrdered()
+        .map(member => `<button class="pick" data-who="${member.id}">${member.name}</button>`)
+        .join('');
+    return `<section class="section">
+        <h2>مين إنت؟</h2>
+        <p class="hint">اختار اسمك مرة واحدة، وهيفضل محفوظ على الموبايل ده.</p>
+        <div class="card picks">${picks || '<p class="empty">مفيش أسماء لسه.</p>'}</div>
+        <p class="hint"><button class="ghost" data-who="admin">أنا المسؤول</button></p>
+    </section>`;
+}
+
+function staleBar() {
+    const old = state.lastSync ? Date.now() - state.lastSync > 10 * 60 * 1000 : true;
+    if (state.online && !old) return '';
+    const when = state.lastSync
+        ? new Intl.DateTimeFormat('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' }).format(new Date(state.lastSync))
+        : 'لسه مافيش';
+    return `<p class="stale">بتشوف آخر نسخة محفوظة${state.lastSync ? ` — آخر تحديث ${when}` : ''}</p>`;
 }
 
 /* ---------------- الرسم ---------------- */
@@ -263,6 +357,11 @@ function render() {
         wire();
         return;
     }
+    if (!state.who) {
+        appEl.innerHTML = `${header()}${staleBar()}${viewWho()}`;
+        wire();
+        return;
+    }
     const current = route();
     let body = '';
     if (current === 'today') body = viewToday();
@@ -273,7 +372,7 @@ function render() {
     else if (current === 'settings') body = viewSettings();
     else body = viewToday();
 
-    appEl.innerHTML = `${header()}${body}${nav()}<p class="foot">لينك الفريق للقراءة · التعديل من عند حسن</p>`;
+    appEl.innerHTML = `${header()}${staleBar()}${body}${nav()}<p class="foot">لينك الفريق للقراءة · التعديل من عند حسن</p>`;
     wire();
 }
 
@@ -314,11 +413,12 @@ function viewToday() {
                   .map(item => `<option value="${item.id}">${item.name}</option>`)
                   .join('')}</select>`
             : '';
-        return `<div class="row"><span class="no">${index + 1}</span><span class="name">${member.name}</span>${craneCell}${craneChips}${controls}${cranePicker}</div>`;
+        return `<div class="row${member.id === state.who ? ' me' : ''}"><span class="no">${index + 1}</span><span class="name">${member.name}</span>${craneCell}${craneChips}${controls}${cranePicker}</div>`;
     }).join('');
 
     const title = day && day.title ? day.title : '';
     return `<section class="section">
+        ${identityBar()}
         ${dayBar()}
         ${title ? `<p class="pill">${title}</p>` : ''}
         <div class="card rows">${state.team.length ? rows : `<p class="empty">مفيش أسماء في الفريق لسه.${admin ? ' ابدأ بالتسعة اللي عندك.' : ''}</p>`}</div>
@@ -444,6 +544,13 @@ function wire() {
         }
     });
     on('signout', 'click', () => signOut(auth));
+    on('switchwho', 'click', () => setWho(''));
+    appEl.querySelectorAll('[data-who]').forEach(button => {
+        button.addEventListener('click', () => setWho(button.dataset.who));
+    });
+    appEl.querySelectorAll('[data-ack]').forEach(button => {
+        button.addEventListener('click', () => ackMe(button.dataset.ack));
+    });
     on('title', 'change', event => setTitle(event.target.value.trim()));
     on('seed', 'click', () => seedTeam());
     on('appName', 'change', event => saveSettings({ appName: event.target.value.trim() || 'توزيع الورديات' }));
@@ -481,10 +588,20 @@ function wire() {
 /* ---------------- البداية ---------------- */
 
 window.addEventListener('hashchange', render);
+window.addEventListener('online', () => { state.online = true; render(); });
+window.addEventListener('offline', () => { state.online = false; render(); });
+
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+}
 
 if (state.configured) {
     const firebase = initializeApp(firebaseConfig);
-    db = getFirestore(firebase);
+    db = initializeFirestore(firebase, {
+        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    });
     auth = getAuth(firebase);
     getRedirectResult(auth).catch(() => {});
     onAuthStateChanged(auth, user => {
