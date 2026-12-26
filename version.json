@@ -1,6 +1,6 @@
 {
- "versionCode": 57,
- "versionName": "1.57",
+ "versionCode": 58,
+ "versionName": "1.58",
  "apk": "https://hassanhussein88.github.io/wardiya-app/wardiya.apk",
- "notes": "التسجيل بيبعت التوكن الكامل + الاسم + توكن الحساب (للنداء الموجّه) + بوابة الكود جاهزة"
+ "notes": "كود فريق واحد بدل تسعة أكواد + اسم الجهاز بيتسجل مع الاسم"
 }
