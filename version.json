@@ -1,6 +1,6 @@
 {
- "versionCode": 61,
- "versionName": "1.61",
+ "versionCode": 62,
+ "versionName": "1.62",
  "apk": "https://hassanhussein88.github.io/wardiya-app/wardiya.apk",
- "notes": "الدخول بكود الفريق بيكمّل على طول بعد التسجيل، ولو أي قراءة اترفضت الشاشة بتقول أي قراءة"
+ "notes": "العدد في الراس بيتكتب بس بعد قراءة الفريق كاملة، وزرار دخول اتظبط"
 }
