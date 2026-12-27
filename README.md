@@ -4,7 +4,7 @@
 
 ## مرة واحدة
 1. مشروع Firebase باسم wardiya.
-2. Firestore → Production → القواعد من `firestore.rules` بعد ما uid حسن يتحط مكان `PASTE_OWNER_UID`.
+2. قواعد Firestore الحية بتتظبط من Firebase Console بس. ملف `firestore.rules` اللي في الريبو ده نسخة مرآة للمراجعة فقط — متستخدمهوش للنشر، ومتعملش sync منه على القواعد.
 3. Authentication → Google مفعّل.
 4. Authentication → Settings → Authorized domains → `hassanhussein88.github.io`.
 5. Project settings → Web app → الإعدادات في `firebase-config.js`.
