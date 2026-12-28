@@ -1,6 +1,6 @@
 {
- "versionCode": 63,
- "versionName": "1.63",
+ "versionCode": 65,
+ "versionName": "1.65",
  "apk": "https://hassanhussein88.github.io/wardiya-app/wardiya.apk",
- "notes": "قراءة اليوميات مابقتش تقفل الشاشة، والكشف بيفضل شغال"
+ "notes": "شكل جديد بثيمات أموليد/فاتح/غامق مع Material You، اختيار الاسم أول ما تفتح، والسجل بقى يقول مين عدّل إيه، وأذونات أول فتح، وتنبيه لما تنزل نسخة جديدة."
 }
